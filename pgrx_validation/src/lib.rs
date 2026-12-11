@@ -26,3 +26,19 @@ pub mod pg_test {
         Vec::new()
     }
 }
+
+#[cfg(feature = "pgrx")]
+#[cfg(any(test, feature = "pg_test"))]
+#[pgrx::pg_schema]
+mod tests {
+    use pgrx::prelude::*;
+
+    #[pg_test]
+    fn test_validations_are_immutable_strict_and_parallel_safe() {
+        let all_immutable_strict_parallel_safe = Spi::get_one::<bool>(
+            "SELECT bool_and(provolatile = 'i' AND proisstrict AND proparallel = 's') FROM pg_proc WHERE proname LIKE 'must\\_%'",
+        )
+        .unwrap();
+        assert_eq!(all_immutable_strict_parallel_safe, Some(true));
+    }
+}

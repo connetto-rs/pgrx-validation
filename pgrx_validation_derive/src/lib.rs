@@ -20,12 +20,9 @@ const VALID_PREFIXES: [&str; 4] =
 /// return a `Result<(), crate::Error>`, where `crate::Error` is the error type
 /// of the crate defining the validation.
 ///
-/// The function itself is always emitted unchanged. When the feature flag
-/// `pgrx` is enabled, the macro also emits a hidden `<name>_pg_extern`
-/// function, registered with `pg_extern` under the SQL name of the original
-/// function, which returns `true` when the validation passes. When the
-/// validation fails, it raises a PostgreSQL error carrying the `Display` text
-/// of the error through the `pgrx::error!` macro.
+/// With the `pgrx` feature the macro also emits a hidden `<name>_pg_extern`
+/// wrapper, an `IMMUTABLE PARALLEL SAFE` SQL function named after the
+/// validation that returns whether it passes.
 pub fn validation(_attr: TokenStream, item: TokenStream) -> TokenStream {
     // Parse the input tokens into a syntax tree
     let input_fn = parse_macro_input!(item as syn::ItemFn);
@@ -131,22 +128,16 @@ pub fn validation(_attr: TokenStream, item: TokenStream) -> TokenStream {
 
     let inputs = &sig.inputs;
 
-    // The wrapper exposed to PostgreSQL under the name of the validation,
-    // which returns `true` or raises the validation error.
+    // `false` lets a `CHECK` fail under its own constraint name.
     let sql_name = fn_name.to_string();
     let wrapper_fn_name = syn::Ident::new(&format!("{fn_name}_pg_extern"), fn_name.span());
     quote! {
         #input_fn
 
         #[doc(hidden)]
-        #[pgrx::pg_extern(name = #sql_name)]
+        #[pgrx::pg_extern(name = #sql_name, immutable, parallel_safe)]
         pub fn #wrapper_fn_name (#inputs) -> bool {
-            match #fn_name(#(#argument_patterns),*) {
-                Ok(()) => true,
-                Err(error) => {
-                    pgrx::error!("Validation failed: {}", error);
-                }
-            }
+            #fn_name(#(#argument_patterns),*).is_ok()
         }
     }
     .into()

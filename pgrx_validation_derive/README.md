@@ -4,7 +4,7 @@ Procedural macro that checks validation functions against a fixed set of rules a
 
 ## Validation
 
-The macro made available by this crate is `validation`. It leaves the function unchanged, and with the `pgrx` feature it adds a `pg_extern` wrapper that returns `true` or raises the validation error.
+The macro made available by this crate is `validation`. It leaves the function unchanged, and with the `pgrx` feature it adds an `IMMUTABLE PARALLEL SAFE` `pg_extern` wrapper that returns `true` or `false`.
 
 The function must follow these rules, or compilation fails.
 
