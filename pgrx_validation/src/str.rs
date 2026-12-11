@@ -110,17 +110,28 @@ mod tests {
         assert_eq!(accepted, Some(true));
     }
 
-    #[pg_test(error = "Validation failed: must not contain consecutive whitespace")]
-    fn test_must_be_paragraph_rejects_double_space() {
-        Spi::run("SELECT must_be_paragraph('marco  visani')").unwrap();
+    #[pg_test]
+    fn test_must_be_paragraph_answers_false_on_double_space() {
+        let accepted = Spi::get_one::<bool>("SELECT must_be_paragraph('marco  visani')").unwrap();
+        assert_eq!(accepted, Some(false));
     }
 
-    #[pg_test(error = "Validation failed: must be a valid email address")]
-    fn test_must_be_email_rejects_in_check_constraint() {
-        Spi::run("CREATE TABLE contacts (email TEXT NOT NULL CHECK (must_be_email(email)))")
-            .unwrap();
+    #[pg_test(
+        error = "new row for relation \"contacts\" violates check constraint \"contacts_email\""
+    )]
+    fn test_must_be_email_violates_named_check_constraint() {
+        Spi::run(
+            "CREATE TABLE contacts (email TEXT NOT NULL CONSTRAINT contacts_email CHECK (must_be_email(email)))",
+        )
+        .unwrap();
         Spi::run("INSERT INTO contacts (email) VALUES ('marco.visani@unifr.ch')").unwrap();
         Spi::run("INSERT INTO contacts (email) VALUES ('marco')").unwrap();
+    }
+
+    #[pg_test]
+    fn test_must_be_email_is_accepted_in_index_expression() {
+        Spi::run("CREATE TABLE contacts (email TEXT NOT NULL)").unwrap();
+        Spi::run("CREATE INDEX contacts_valid_email ON contacts ((must_be_email(email)))").unwrap();
     }
 }
 
